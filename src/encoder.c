@@ -56,6 +56,9 @@ bcg729EncoderChannelContextStruct *initBcg729EncoderChannel(uint8_t enableVAD)
 {
 	/* create the context structure */
 	bcg729EncoderChannelContextStruct *encoderChannelContext = malloc(sizeof(bcg729EncoderChannelContextStruct));
+	if (!encoderChannelContext) {
+		return NULL;
+	}
 	memset(encoderChannelContext, 0, sizeof(bcg729EncoderChannelContextStruct));
 
 	/* initialise statics buffers and variables */
@@ -71,6 +74,10 @@ bcg729EncoderChannelContextStruct *initBcg729EncoderChannel(uint8_t enableVAD)
 	if (enableVAD == 1) {
 		encoderChannelContext->VADChannelContext = initBcg729VADChannel();
 		encoderChannelContext->DTXChannelContext = initBcg729DTXChannel();
+		if (!encoderChannelContext->VADChannelContext || !encoderChannelContext->DTXChannelContext) {
+			closeBcg729EncoderChannel(encoderChannelContext);
+			return NULL;
+		}
 	} else {
 		encoderChannelContext->VADChannelContext = NULL;
 		encoderChannelContext->DTXChannelContext = NULL;
