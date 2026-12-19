@@ -67,7 +67,7 @@ void computeComfortNoiseExcitationVector(word16_t targetGain, uint16_t *randomGe
 		word32_t Eg = 0;
 		word32_t Gg = 0; /* gain to be applied to the randomly generated gaussian to reach a Eg of 1/4*L_SUBFRAME*targetGain(note this doesn't appears in spec, only in ITU code)*/
 		word16_t Ga = 0; /* gain to be applied to adaptative subframe excitation in Q0.15 */
-		word32_t Ea = 0;
+		word64_t Ea = 0;
 		word32_t Ei = 0; /* inter excitation : Sum[0..39] adaptativeExcitation*fixedExcitation, defined in eq B21*/
 		word32_t K = 0;
 		word32_t Gf = 0; /* gain to be applied to the fixed codebook excitation */
@@ -127,9 +127,9 @@ void computeComfortNoiseExcitationVector(word16_t targetGain, uint16_t *randomGe
 		for (i=0; i<L_SUBFRAME; i++) {
 			/* operate on positive value only to avoid problem when shifting to 0 a negative one */
 			if (gaussianRandomExcitation[i]<0) {
-				gaussianRandomExcitation[i] = -SATURATE(PSHR( MULT16_32_Q15(-gaussianRandomExcitation[i], Gg), 2), MAXINT16); /* gaussianRandom in Q0, targetGain in Q17 -> result in Q2, need to shift it by 2. */
+				gaussianRandomExcitation[i] = (word16_t)(-SATURATE(PSHR( MULT16_32_Q15(-gaussianRandomExcitation[i], Gg), 2), MAXINT16)); /* gaussianRandom in Q0, targetGain in Q17 -> result in Q2, need to shift it by 2. */
 			} else {
-				gaussianRandomExcitation[i] = PSHR( MULT16_32_Q15(gaussianRandomExcitation[i], Gg), 2);
+				gaussianRandomExcitation[i] = (word16_t)(SATURATE(PSHR( MULT16_32_Q15(gaussianRandomExcitation[i], Gg), 2), MAXINT16));
 			}
 		}
 		/* generate random adaptative excitation and apply random gain Ga */
@@ -148,7 +148,7 @@ void computeComfortNoiseExcitationVector(word16_t targetGain, uint16_t *randomGe
 		/* Compute Gf: fixed excitation gain salving equation B.21 in form 4*Gf^2 + 2I*Ga*Gf + Ea*Ga^2 - K = 0 (4Gf^2 + 2bGf + c = 0)*/
 		/* compute Ea*Ga^2 */
 		for (i=0; i<L_SUBFRAME; i++) {
-			Ea = MAC16_16(Ea, excitationVector[i+subframeIndex], excitationVector[i+subframeIndex]); /* Ea actually contains Ea*Ga^2 as we already applied gain Ga on adaptative excitation, in Q0 */
+			Ea = MAC64(Ea, excitationVector[i+subframeIndex], excitationVector[i+subframeIndex]); /* Ea actually contains Ea*Ga^2 as we already applied gain Ga on adaptative excitation, in Q0 */
 		}
 
 		/* compute Ei = I*Ga : fixed codebook hasn't been scaled yet, so it just 4 signed pulses of height 1, just get these one in our computation, in Q0 */
@@ -165,7 +165,7 @@ void computeComfortNoiseExcitationVector(word16_t targetGain, uint16_t *randomGe
 		K = MULT16_32(targetGain, SHR(MULT16_16(L_SUBFRAME, targetGain), 3));
 		
 		/* compute delta = b^2 -ac = Ei^2 + 4*(K-Ea) in Q0 */
-		delta = ADD64(MULT32_32(Ei,Ei), SHR(SUB64(K,SHL64((word64_t)Ea,3)),1));
+		delta = ADD64(MULT32_32(Ei,Ei), SHR64(SUB64(K,SHL64(Ea,3)),1));
 
 		if (delta<0) {
 			/* cancel adaptative excitation, keep gaussian one only */
@@ -174,6 +174,7 @@ void computeComfortNoiseExcitationVector(word16_t targetGain, uint16_t *randomGe
 			}
 
 			/* compute again Ei and delta = Ei^2 + 3/4*K (from ITU code, no idea why) */
+			Ei = 0;
 			for (i=0; i<4; i++) {
 				if (sign[i] == 0) { /* negative impulse */
 					Ei = SUB32(Ei,excitationVector[position[i]+subframeIndex]);
@@ -211,9 +212,9 @@ void computeComfortNoiseExcitationVector(word16_t targetGain, uint16_t *randomGe
 		/* add fixed codebook excitation */
 		for (i=0; i<4; i++) {
 			if (sign[i] == 0) { /* negative impulse */
-				excitationVector[position[i]+subframeIndex] = SUB32(excitationVector[position[i]+subframeIndex], Gf);
+				excitationVector[position[i]+subframeIndex] = (word16_t)SATURATE(SUB32(excitationVector[position[i]+subframeIndex], Gf), MAXINT16);
 			} else { /* positive impulse */
-				excitationVector[position[i]+subframeIndex] = ADD32(excitationVector[position[i]+subframeIndex], Gf);
+				excitationVector[position[i]+subframeIndex] = (word16_t)SATURATE(ADD32(excitationVector[position[i]+subframeIndex], Gf), MAXINT16);
 			}
 		}
 	}
