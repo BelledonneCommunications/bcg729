@@ -56,7 +56,10 @@ static void sumAutocorrelationCoefficients(word32_t autoCorrelationCoefficients[
 
 	/* rescale the coefficients */
 	for (j=0; j<nbElements; j++) {
-		int8_t rescaling = autocorrelationCoefficientsScale[j] - minScale;
+		int rescaling = (int)autocorrelationCoefficientsScale[j] - (int)minScale;
+		if (rescaling > 31) {
+			rescaling = 31;
+		}
 		for (i=0; i<NB_LSP_COEFF+1; i++) {
 			rescaledAutocorrelationCoefficients[j][i] = SHR32(autoCorrelationCoefficients[j][i], rescaling);
 		}
@@ -105,7 +108,10 @@ static void sumAutocorrelationCoefficients(word32_t autoCorrelationCoefficients[
 /*****************************************************************************/
 static uint8_t residualEnergyQuantization(word32_t residualEnergy, int8_t residualEnergyScale, int8_t *decodedLogEnergy) {
 	word32_t acc;
-	acc = SUB32(g729Log2_Q0Q16(residualEnergy), ADD32(479849, (int32_t)(residualEnergyScale<<16))); /* -479849 is log2(aw/(NCur*80)) acc is log2(E') in Q16 aw = 1 as we use unlagged  autocorrelation coefficients */
+	if (residualEnergy <= 0) {
+		residualEnergy = 1;
+	}
+	acc = SUB32(g729Log2_Q0Q16(residualEnergy), ADD32(479849, (word32_t)((uword32_t)(word32_t)residualEnergyScale << 16))); /* -479849 is log2(aw/(NCur*80)) acc is log2(E') in Q16 aw = 1 as we use unlagged  autocorrelation coefficients */
 	acc = SHR32(acc,1); /* acc = log2(E') in Q15 */
 	acc = MULT16_32_Q15(INV_LOG2_10_Q15, acc); /* acc log10(E') in Q15 */
 
@@ -304,12 +310,14 @@ void encodeSIDFrame(bcg729DTXChannelContextStruct *DTXChannelContext, word16_t *
 		/* update meanEnergy using current and previous frame Energy : meanE = current+previous/2 : rescale both of them dividing by 2 and sum */
 		/* eqB14 doesn't divide by KE but it's done in eqB15, do it now */
 		if (summedAutocorrelationCoefficientsScale<DTXChannelContext->previousResidualEnergyScale) {
+			int shift = (int)DTXChannelContext->previousResidualEnergyScale - (int)summedAutocorrelationCoefficientsScale + 1;
 			meanEnergyScale = summedAutocorrelationCoefficientsScale;
-			meanEnergy = ADD32(SHR(residualEnergy,1), VSHR32(DTXChannelContext->previousResidualEnergy, DTXChannelContext->previousResidualEnergyScale - summedAutocorrelationCoefficientsScale + 1));
+			meanEnergy = ADD32(SHR(residualEnergy,1), (shift >= 31) ? 0 : VSHR32(DTXChannelContext->previousResidualEnergy, shift));
 
 		} else {
+			int shift = (int)summedAutocorrelationCoefficientsScale - (int)DTXChannelContext->previousResidualEnergyScale + 1;
 			meanEnergyScale = DTXChannelContext->previousResidualEnergyScale;
-			meanEnergy = ADD32(VSHR32(residualEnergy,summedAutocorrelationCoefficientsScale - DTXChannelContext->previousResidualEnergyScale + 1), SHR(DTXChannelContext->previousResidualEnergy, 1));
+			meanEnergy = ADD32((shift >= 31) ? 0 : VSHR32(residualEnergy, shift), SHR(DTXChannelContext->previousResidualEnergy, 1));
 		}
 		quantizedResidualEnergy = residualEnergyQuantization(meanEnergy, meanEnergyScale, &decodedLogEnergy);
 
@@ -425,7 +433,7 @@ void encodeSIDFrame(bcg729DTXChannelContextStruct *DTXChannelContext, word16_t *
 		*bitStreamLength = 2;
 		bitStream[0] = (((parameters[0]&0x01)<<7)  /* L0 1 bit */
 			| ((parameters[1]&0x1F)<<2) /* L1 5 bits */
-			| ((parameters[2]>>2)%0x03)); /* L2 is 4 bits 2 MSB in this byte */
+			| ((parameters[2]>>2)&0x03)); /* L2 is 4 bits 2 MSB in this byte */
 		bitStream[1] = (((parameters[2]&0x03)<<6) /* 2 LSB of 4 bits L2 */
 			| ((quantizedResidualEnergy&0x1F)<<1)); /* Gain 5 bits, last bit is left to 0 */
 	} else {

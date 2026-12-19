@@ -59,6 +59,7 @@
 /*****************************************************************************/
 static BCG729_INLINE word32_t g729Log2_Q0Q16(word32_t x)
 {
+	if (x <= 0) return 0;
 	/* first get the integer part and put it in the 16 MSB of return value (in Q16) */
 	uint16_t leadingZeros = countLeadingZeros(x); /* note: MSB is excluded as considered as sign bit */
 	word32_t retValue = SHL32(SUB16(30,leadingZeros), 16);
@@ -239,8 +240,11 @@ static BCG729_INLINE word16_t g729Atan_Q15Q13(word32_t x)
 	int complement = 0;
 
 	/* make argument positive */
+	if (x == (word32_t)MININT32) {
+		return -HALF_PI_Q13;
+	}
 	if (x < 0) {
-		x = NEG16(x);
+		x = NEG32(x);
 		sign = 1;
 	}
 	
@@ -295,7 +299,15 @@ static BCG729_INLINE word16_t g729Atan_Q15Q13(word32_t x)
 /*****************************************************************************/
 static BCG729_INLINE word16_t g729Asin_Q15Q13(word16_t x)
 {
-	return g729Atan_Q15Q13(DIV32(SSHL(x,15), PSHR(g729Sqrt_Q0Q7(SUB32(ONE_IN_Q30, MULT16_16(x,x))),7))); /*  atan(x/sqrt(1.0 - x*x)) */
+	word32_t denom;
+	if (x == (word16_t)-32768) {
+		return -HALF_PI_Q13;
+	}
+	denom = PSHR(g729Sqrt_Q0Q7(SUB32(ONE_IN_Q30, MULT16_16(x,x))),7);
+	if (denom == 0) {
+		return (x < 0) ? -HALF_PI_Q13 : HALF_PI_Q13;
+	}
+	return g729Atan_Q15Q13(DIV32(SSHL(x,15), denom)); /*  atan(x/sqrt(1.0 - x*x)) */
 }
 
 /*****************************************************************************/
