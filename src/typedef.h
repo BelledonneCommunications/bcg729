@@ -67,7 +67,7 @@ struct bcg729DTXChannelContextStruct_struct {
 
 	uint8_t previousVADflag; /* previous frame VAD : 1 VOICE 0 NOISE */
 	word32_t previousResidualEnergy;
-	uint8_t previousResidualEnergyScale;
+	int8_t previousResidualEnergyScale;
 	int8_t previousDecodedLogEnergy; /* store the last decodedLog energy sent in a SID frame */
 	uint8_t count_fr; /* count the number of noise frame since last SID frame was sent */
 	word32_t SIDLPCoefficientAutocorrelation[NB_LSP_COEFF+1]; /* the autocorrelation of LP coefficients as described in eq B.13 in Q20 */

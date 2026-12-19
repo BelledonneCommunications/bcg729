@@ -80,7 +80,7 @@
 /* Q4 operations */
 #define MULT16_16_Q4(a,b) (SHR(MULT16_16((a),(b)),4))
 #define UMULT16_16_Q4(a,b) (SHR(UMULT16_16((a),(b)),4))
-#define UMAC16_16_Q4(c,a,b) ADD32(c,UMULT16_16_Q4(a,b))
+#define UMAC16_16_Q4(c,a,b) UADD32((c),UMULT16_16_Q4((a),(b)))
 #define MAC16_16_Q4(c,a,b) ADD32(c,MULT16_16_Q4(a,b))
 
 /* Q11 operations */

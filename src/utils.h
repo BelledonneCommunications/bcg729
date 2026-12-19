@@ -105,10 +105,11 @@ void correlateVectors (word16_t x[], word16_t y[], word32_t c[]);
 static BCG729_INLINE uint16_t countLeadingZeros(word32_t x)
 {
 	uint16_t leadingZeros = 0;
-	if (x==0) return 31;
-	while (x<(word32_t)0x40000000) {
+	if (x == 0) return 31;
+	if (x < 0) return 0;
+	while (x < (word32_t)0x40000000) {
 		leadingZeros++;
-		x <<=1;
+		x <<= 1;
 	}
 	return leadingZeros;
 }

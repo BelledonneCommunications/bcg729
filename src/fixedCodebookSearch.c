@@ -309,22 +309,38 @@ void fixedCodebookSearch(word16_t targetSignal[], word16_t impulseResponse[], in
 void computeImpulseResponseCorrelationMatrix(word16_t impulseResponse[], word16_t correlationSignal[], int correlationSignalSign[], word32_t Phi[L_SUBFRAME][L_SUBFRAME])
 {
 	int i,j,iComp;
-	word32_t acc = 0;
+	word64_t diagAcc[L_SUBFRAME];
+	word64_t acc64 = 0;
 	uint16_t PhiScaling = 0;
 	int correlationSignalSignInv[L_SUBFRAME];
 
 	/* first compute the diagonal Phi(x,x) : Phi(39,39) = h[0]^2 # Phi(38,38) = Phi(39,39)+h[1]^2 */
 	/* this diagonal must be divided by 2 according to spec 3.8.1 eq57 */
 	for (i=0, iComp=L_SUBFRAME-1; i<L_SUBFRAME; i++, iComp--) { /* i in [0..39], iComp in [39..0] */
-		acc = MAC16_16(acc, impulseResponse[i], impulseResponse[i]); /* impulseResponse in Q12 -> acc in Q24 */
-		Phi[iComp][iComp] = SHR(acc,1); /* divide by 2: eq57*/
+		acc64 = MAC64(acc64, impulseResponse[i], impulseResponse[i]); /* impulseResponse in Q12 -> acc in Q24 */
+		diagAcc[iComp] = SHR64(acc64, 1); /* divide by 2: eq57*/
 	}
 
 	/* check for possible overflow: Phi will be summed 10 times, so max Phi (by construction Phi[0][0]*2 is the max of Phi-> 2*Phi[0][0]*10 must be < 0x7fff ffff -> Phi[0][0]< 0x06666666 - otherwise scale Phi)*/
-	if (Phi[0][0]>0x6666666) {
-		PhiScaling = 3 - countLeadingZeros((Phi[0][0]<<1) + 0x3333333); /* complement 0xccccccc adding 0x3333333 to shift by one when max(2*Phi[0][0]) is in 0x0fffffff < max < 0xcccccc */
+	if (diagAcc[0] > 0x3fffffffLL) {
+		word64_t scaledMax = diagAcc[0];
+		while (scaledMax > 0x6666666LL && PhiScaling < 31) {
+			scaledMax = SHR64(scaledMax, 1);
+			PhiScaling++;
+		}
 		for (i=0; i<L_SUBFRAME; i++) {
-			Phi[i][i] = SHR(Phi[i][i],PhiScaling);
+			Phi[i][i] = (word32_t)SHR64(diagAcc[i], PhiScaling);
+		}
+	} else {
+		for (i=0; i<L_SUBFRAME; i++) {
+			Phi[i][i] = (word32_t)diagAcc[i];
+		}
+		if (Phi[0][0] > 0x6666666) {
+			/* Use unsigned arithmetic to avoid signed overflow when Phi[0][0] in [0x3e666667, 0x3fffffff] */
+			PhiScaling = (uint16_t)(4 - unsignedCountLeadingZeros(((uword32_t)Phi[0][0] << 1) + 0x3333333U));
+			for (i=0; i<L_SUBFRAME; i++) {
+				Phi[i][i] = SHR(Phi[i][i], PhiScaling);
+			}
 		}
 	}
 	
@@ -379,20 +395,20 @@ void computeImpulseResponseCorrelationMatrix(word16_t impulseResponse[], word16_
 /*      Phi(i,j) = Phi(i+1,j+1) + h(39-i)*h(39-j)                            */
 void computePhiDiagonal(int j, word16_t impulseResponse[], word32_t Phi[L_SUBFRAME][L_SUBFRAME], uint16_t PhiScaling)
 {
-	word32_t acc = 0;
+	word64_t acc = 0;
 	int i=L_SUBFRAME -1;
 	int iComp = 0;
 	int jComp = L_SUBFRAME - 1 - j;
 
 	if (PhiScaling == 0) {
 		for (; j>=0; j--, i--, jComp++, iComp++) {
-			acc = MAC16_16(acc, impulseResponse[iComp], impulseResponse[jComp]);
-			Phi[i][j] = acc;
+			acc = MAC64(acc, impulseResponse[iComp], impulseResponse[jComp]);
+			Phi[i][j] = (word32_t)acc;
 		}
 	} else {
 		for (; j>=0; j--, i--, jComp++, iComp++) {
-			acc = MAC16_16(acc, impulseResponse[iComp], impulseResponse[jComp]);
-			Phi[i][j] = SHR(acc,PhiScaling);
+			acc = MAC64(acc, impulseResponse[iComp], impulseResponse[jComp]);
+			Phi[i][j] = (word32_t)SHR64(acc,PhiScaling);
 		}
 	}
 }
