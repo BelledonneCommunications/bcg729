@@ -35,6 +35,9 @@ bcg729VADChannelContextStruct *initBcg729VADChannel() {
 	int i;
 	/* create the context structure */
 	bcg729VADChannelContextStruct *VADChannelContext = malloc(sizeof(bcg729VADChannelContextStruct));
+	if (!VADChannelContext) {
+		return NULL;
+	}
 	memset(VADChannelContext, 0, sizeof(*VADChannelContext)); /* set meanLSF buffer to 0 */
 	VADChannelContext->frameCount = 0;
 	VADChannelContext->updateCount = 0;

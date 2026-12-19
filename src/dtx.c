@@ -203,6 +203,9 @@ bcg729DTXChannelContextStruct *initBcg729DTXChannel() {
 	int i;
 	/* create the context structure */
 	bcg729DTXChannelContextStruct *DTXChannelContext = malloc(sizeof(bcg729DTXChannelContextStruct));
+	if (!DTXChannelContext) {
+		return NULL;
+	}
 	memset(DTXChannelContext, 0, sizeof(*DTXChannelContext)); /* set autocorrelation buffers to 0 */
 	/* avoid arithmetics problem: set past autocorrelation[0] to 1 */
 	for (i=0; i<7; i++) {

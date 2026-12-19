@@ -49,6 +49,9 @@ bcg729DecoderChannelContextStruct *initBcg729DecoderChannel()
 {
 	/* create the context structure */
 	bcg729DecoderChannelContextStruct *decoderChannelContext = malloc(sizeof(bcg729DecoderChannelContextStruct));
+	if (!decoderChannelContext) {
+		return NULL;
+	}
 	memset(decoderChannelContext, 0, sizeof(bcg729DecoderChannelContextStruct));
 
 	/* intialise statics buffers and variables */
@@ -62,6 +65,10 @@ bcg729DecoderChannelContextStruct *initBcg729DecoderChannel()
 	memset(decoderChannelContext->reconstructedSpeech, 0, NB_LSP_COEFF*sizeof(word16_t)); /* initialise to zero all the values used from previous frame to get the current frame reconstructed speech */
 	decoderChannelContext->previousFrameIsActiveFlag = 1;
 	decoderChannelContext->CNGChannelContext = initBcg729CNGChannel();
+	if (!decoderChannelContext->CNGChannelContext) {
+		free(decoderChannelContext);
+		return NULL;
+	}
 
 
 	/* initialisation of the differents blocs which need to be initialised */

@@ -39,6 +39,9 @@ static const word16_t SIDqLSPInitialValues[NB_LSP_COEFF] = {31441,  27566,  2145
 bcg729CNGChannelContextStruct *initBcg729CNGChannel() {
 	/* create the context structure */
 	bcg729CNGChannelContextStruct *CNGChannelContext = malloc(sizeof(bcg729CNGChannelContextStruct));
+	if (!CNGChannelContext) {
+		return NULL;
+	}
 	memset(CNGChannelContext, 0, sizeof(*CNGChannelContext));
 
 	memcpy(CNGChannelContext->qLSP, SIDqLSPInitialValues, NB_LSP_COEFF*sizeof(word16_t)); /* initialise the previousqLSP buffer */
