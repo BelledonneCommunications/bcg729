@@ -119,7 +119,7 @@
 
 /* 64 bits operations */
 #define ADD64(a,b) ((word64_t)(a)+(word64_t)(b))
-#define SUB64(a,b) ((word64_t)(a)-(word32_t)(b))
+#define SUB64(a,b) ((word64_t)(a)-(word64_t)(b))
 #define ADD64_32(a,b) ((word64_t)(a)+(word32_t)(b))
 #define MULT32_32(a,b) ((word64_t)((word64_t)(a)*((word64_t)(b))))
 #define DIV64(a,b) ((word64_t)(a)/(word64_t)(b))
